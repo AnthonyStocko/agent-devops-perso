@@ -40,6 +40,9 @@ Règles non négociables :
   granularité fine limité au dépôt `mon-guide-agent-instagram`, avec la seule permission « Actions » en
   lecture et écriture. Sans lui, le déclenchement est refusé : jamais de repli sur `GITHUB_TOKEN` ni sur
   `DEV_GITHUB_TOKEN`, qui ne servent qu'à lire.
+- Jeton de l'agent développeur. `DEVOPS_DEV_TOKEN`, distinct de `HUB_TOKEN`, n'ouvre que les tâches de
+  `TACHES_DEV` (`deploiements`, `journaux`), en lecture. Ne pas y ajouter de tâche qui écrit ni `echecs`.
+  Les journaux des conteneurs sont publiés par le serveur déjà masqués et sont masqués de nouveau ici.
 - Aucun secret (jeton, mot de passe) dans le dépôt, dans une réponse, dans un message d'erreur ni dans
   un journal.
 - Bibliothèque standard uniquement : aucune dépendance à installer.

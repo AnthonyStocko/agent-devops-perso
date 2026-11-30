@@ -207,7 +207,7 @@ class TestVariables(unittest.TestCase):
 
     def test_le_serveur_http_ne_sert_pas_cette_ecriture(self):
         from agent_devops.taches import TACHES
-        self.assertEqual(sorted(TACHES), ["deploiements", "echecs"])
+        self.assertEqual(sorted(TACHES), ["deploiements", "echecs", "journaux"])   # toutes en lecture
 
 
 class TestWorkflows(unittest.TestCase):
@@ -541,6 +541,49 @@ class TestServeur(unittest.TestCase):
         code, corps = self.appel("/agent/devops/deploiements?agent=perso", "hub")
         self.assertEqual(code, 200)
         self.assertIn("introuvable", corps["erreur"])   # pas de fichier d'état : erreur lisible, pas de 500
+
+
+class TestJournauxEtJetonDev(TestServeur):
+    """Journaux des conteneurs publiés par le serveur, et jeton DEVOPS_DEV_TOKEN de l'agent développeur."""
+
+    def setUp(self):
+        super().setUp()
+        self.dossier = tempfile.TemporaryDirectory()
+        self.addCleanup(self.dossier.cleanup)
+        os.makedirs(os.path.join(self.dossier.name, "journaux"))
+        os.environ.update({"DEVOPS_ETAT": os.path.join(self.dossier.name, "deploiements.json"),
+                           "DEVOPS_DEV_TOKEN": "dev"})
+        with open(os.path.join(self.dossier.name, "journaux", "agent-perso.log"), "w", encoding="utf-8") as f:
+            f.write("# agent-perso : lignes utiles, relevées le 2026-11-30T16:00:00+01:00\n"
+                    "ERROR appel refusé token=ghp_AAAAAAAAAAAAAAAAAAAAAAAAA\n"
+                    "Traceback (most recent call last):\n"
+                    "ValueError: x\n")
+
+    def test_journaux_masques(self):
+        code, corps = self.appel("/agent/devops/journaux?agent=perso", "dev")
+        self.assertEqual(code, 200)
+        self.assertEqual(corps["service"], "agent-perso")
+        self.assertIn("relevées le", corps["entete"])
+        self.assertEqual(len(corps["lignes"]), 3)
+        self.assertNotIn("ghp_AAAA", json.dumps(corps))   # masqué de nouveau, même si le serveur l'avait oublié
+
+    def test_journal_absent_ou_agent_inconnu(self):
+        self.assertIn("pas encore publié", self.appel("/agent/devops/journaux?agent=emploi", "hub")[1]["erreur"])
+        self.assertIn("inconnu", self.appel("/agent/devops/journaux?agent=../../etc", "hub")[1]["erreur"])
+        self.assertIn("inconnu", self.appel("/agent/devops/journaux", "hub")[1]["erreur"])
+
+    def test_jeton_dev_limite_a_ses_taches(self):
+        self.assertEqual(self.appel("/agent/devops/deploiements", "dev")[0], 200)
+        self.assertEqual(self.appel("/agent/devops/journaux?agent=perso", "dev")[0], 200)
+        self.assertEqual(self.appel("/agent/devops/echecs", "dev")[0], 401)
+        self.assertEqual(self.appel("/agent/devops/nimporte", "dev")[0], 401)
+        self.assertEqual(self.appel("/agent/devops/journaux?agent=perso", "dev", "POST")[0], 405)
+
+    def test_sans_jeton_dev_configure(self):
+        with mock.patch.dict(os.environ, {"DEVOPS_DEV_TOKEN": ""}):
+            self.assertEqual(self.appel("/agent/devops/journaux?agent=perso", "")[0], 401)
+            self.assertEqual(self.appel("/agent/devops/journaux?agent=perso", "dev")[0], 401)
+        self.assertEqual(self.appel("/agent/devops/journaux?agent=perso", "hub")[0], 200)   # HUB_TOKEN : tout
 
 
 if __name__ == "__main__":

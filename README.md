@@ -182,6 +182,7 @@ GET /agent/devops/deploiements                 tous les agents
 GET /agent/devops/deploiements?agent=emploi    un seul (manager, emploi, perso, devops)
 GET /agent/devops/deploiements?commit=<sha>    vérifie ce commit (SHA complet ou début)
 GET /agent/devops/echecs                       nouveaux workflows GitHub Actions en échec
+GET /agent/devops/journaux?agent=perso         lignes utiles du journal d'un conteneur (masquées)
 GET /agent/devops/echecs?deja_signales=<cle>,<cle>&depuis_heures=24&depot=<proprietaire/depot>
 ```
 
@@ -190,7 +191,14 @@ une image arm64 ou amd64, sans dépendance, qui lance `python app.py` et se cont
 workflow `Image Docker` vérifie à chaque push que l'image se construit pour les deux architectures et
 démarre. Variables à fournir au conteneur : celles du tableau ci-dessous, dont `HUB_TOKEN`.
 
-L'appel exige l'en-tête `Authorization: Bearer <HUB_TOKEN>`. La réponse est la même que celle de
+L'appel exige l'en-tête `Authorization: Bearer <HUB_TOKEN>`. L'agent développeur, pendant une demande,
+présente `DEVOPS_DEV_TOKEN` : ce jeton n'ouvre que `deploiements` et `journaux` (accès par Tailscale, port 11443
+du serveur, voir le README d'agent-dev).
+
+`journaux` relit `journaux/<service>.log`, publié à côté du fichier d'état par le serveur (`etat.py journaux`,
+toutes les 5 minutes) : seulement les erreurs, avertissements, traces d'exception et requêtes en échec des
+dernières lignes du conteneur, masquées par le serveur puis de nouveau ici. L'agent devops n'a toujours aucun
+accès à Docker. La réponse est la même que celle de
 `verifier_deploiements` ; une demande impossible renvoie `{"erreur": "..."}`. Le serveur est en lecture
 seule : ni le réglage des variables ni le déclenchement des workflows n'y sont servis.
 
@@ -203,6 +211,7 @@ seule : ni le réglage des variables ni le déclenchement des workflows n'y sont
 | `GITHUB_TOKEN` | lecture seule (dernier commit, échecs et journaux GitHub Actions) : pour lire les journaux, permission « Actions » en lecture requise ; facultatif sinon (dépôt privé, limite de l'API) ; à défaut, `DEV_GITHUB_TOKEN` est utilisé |
 | `DEVOPS_ACTIONS_TOKEN` | déclenchement des workflows uniquement : jeton GitHub à granularité fine, limité au dépôt `mon-guide-agent-instagram`, avec la seule permission « Actions » en lecture et écriture ; jamais remplacé par `GITHUB_TOKEN` ni `DEV_GITHUB_TOKEN` |
 | `HUB_TOKEN` | serveur autonome seulement : jeton que l'appelant présente ; sans lui, tout appel est refusé |
+| `DEVOPS_DEV_TOKEN` | serveur autonome, facultatif : jeton de l'agent développeur, limité aux tâches `deploiements` et `journaux` |
 
 ## Ajouter une tâche devops
 

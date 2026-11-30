@@ -57,6 +57,11 @@ def jeton_actions():
     return (os.getenv("DEVOPS_ACTIONS_TOKEN") or "").strip()
 
 
+def jeton_dev():
+    """Jeton de l'agent développeur (DEVOPS_DEV_TOKEN) : distinct de HUB_TOKEN, il n'ouvre que TACHES_DEV."""
+    return (os.getenv("DEVOPS_DEV_TOKEN") or "").strip()
+
+
 def jeton_acces():
     """Jeton exigé par le serveur HTTP de cet agent (même valeur que HUB_TOKEN côté agent chef)."""
     return os.getenv("HUB_TOKEN") or ""
