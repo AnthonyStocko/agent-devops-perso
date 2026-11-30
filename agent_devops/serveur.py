@@ -2,6 +2,7 @@
 
   GET /healthz                              -> {"ok": true}
   GET /agent/devops/<tache>?agent=&commit=  -> résultat de la tâche (en-tête Authorization: Bearer HUB_TOKEN)
+                                               DEVOPS_DEV_TOKEN (agent développeur) : TACHES_DEV seulement
 
 Seule la bibliothèque standard est utilisée. Démarrage : python app.py [port] (PORT sinon 8796).
 """
@@ -13,7 +14,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from agent_devops import config
-from agent_devops.taches import TACHES
+from agent_devops.taches import TACHES, TACHES_DEV
 
 
 class Gestionnaire(BaseHTTPRequestHandler):
@@ -25,10 +26,15 @@ class Gestionnaire(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
-    def _autorise(self):
-        attendu = config.jeton_acces()
+    def _jeton(self, attendu):
         recu = self.headers.get("Authorization", "")
         return bool(attendu) and hmac.compare_digest(recu.encode(), ("Bearer " + attendu).encode())
+
+    def _autorise(self, nom_tache=""):
+        """HUB_TOKEN : toutes les tâches. DEVOPS_DEV_TOKEN : les tâches de TACHES_DEV seulement."""
+        if self._jeton(config.jeton_acces()):
+            return True
+        return nom_tache in TACHES_DEV and self._jeton(config.jeton_dev())
 
     def do_GET(self):
         url = urllib.parse.urlparse(self.path)
@@ -37,9 +43,10 @@ class Gestionnaire(BaseHTTPRequestHandler):
         prefixe = "/agent/devops/"
         if not url.path.startswith(prefixe):
             return self._repondre(404, {"erreur": "Introuvable."})
-        if not self._autorise():
+        nom_tache = url.path[len(prefixe):].strip("/")
+        if not self._autorise(nom_tache):
             return self._repondre(401, {"erreur": "Non autorisé."})
-        tache = TACHES.get(url.path[len(prefixe):].strip("/"))
+        tache = TACHES.get(nom_tache)
         if not tache:
             return self._repondre(404, {"erreur": "Tâche inconnue.", "taches": sorted(TACHES)})
         params = {k: v[0] for k, v in urllib.parse.parse_qs(url.query).items()}
