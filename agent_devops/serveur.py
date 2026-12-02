@@ -1,6 +1,7 @@
 """Agent devops : serveur HTTP en lecture seule, pour le faire tourner seul (hors de l'agent chef).
 
   GET /healthz                              -> {"ok": true}
+  GET /agent/config/schema                  -> réglages attendus, sans valeur (lu par l'agent chef)
   GET /agent/devops/<tache>?agent=&commit=  -> résultat de la tâche (en-tête Authorization: Bearer HUB_TOKEN)
                                                DEVOPS_DEV_TOKEN (agent développeur) : TACHES_DEV seulement
 
@@ -13,7 +14,7 @@ import sys
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from agent_devops import config
+from agent_devops import config, config_chef
 from agent_devops.taches import TACHES, TACHES_DEV
 
 
@@ -40,6 +41,8 @@ class Gestionnaire(BaseHTTPRequestHandler):
         url = urllib.parse.urlparse(self.path)
         if url.path == "/healthz":
             return self._repondre(200, {"ok": True})
+        if url.path == "/agent/config/schema":
+            return self._repondre(200, config_chef.SCHEMA)
         prefixe = "/agent/devops/"
         if not url.path.startswith(prefixe):
             return self._repondre(404, {"erreur": "Introuvable."})

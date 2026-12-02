@@ -204,6 +204,13 @@ seule : ni le réglage des variables ni le déclenchement des workflows n'y sont
 
 ## Variables d'environnement
 
+Depuis le 2 décembre 2026, le serveur autonome lit ces réglages chez l'agent chef (carte « Configuration » >
+Agent devops de son tableau de bord ; `agent_devops/config_chef.py`), et les relit toutes les 5 minutes. Dans
+`env/agent-devops.env` ne restent que `HUB_URL` (fixé par `docker-compose.yml`) et `AGENT_TOKEN`. Sans
+`AGENT_TOKEN`, l'agent lit son environnement comme avant. Dans l'agent chef, la bibliothèque utilise la
+configuration de l'agent chef.
+
+
 | Variable | Rôle |
 |---|---|
 | `DEVOPS_ETAT` | chemin du fichier d'état écrit par le serveur ; par défaut `/etat/deploiements.json` |

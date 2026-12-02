@@ -43,6 +43,13 @@ Règles non négociables :
 - Jeton de l'agent développeur. `DEVOPS_DEV_TOKEN`, distinct de `HUB_TOKEN`, n'ouvre que les tâches de
   `TACHES_DEV` (`deploiements`, `journaux`), en lecture. Ne pas y ajouter de tâche qui écrit ni `echecs`.
   Les journaux des conteneurs sont publiés par le serveur déjà masqués et sont masqués de nouveau ici.
+- Configuration (décidé le 2 décembre 2026). En serveur autonome, l'agent lit sa configuration chez l'agent
+  chef (`agent_devops/config_chef.py` : `GET {HUB_URL}/agent/config`, jeton `AGENT_TOKEN` retiré de
+  l'environnement après lecture, relecture toutes les 5 minutes) et la garde en mémoire seulement. C'est une
+  lecture : aucune route POST n'est ajoutée au serveur. `GET /agent/config/schema` ne donne que des noms.
+  Pour un agent dont la configuration est gardée par l'agent chef, c'est l'agent chef qui range la variable
+  confirmée dans son coffre (après `preparer_variable`, qui garde tous ses refus) ; `definir_variable` et le
+  dossier `/demandes` ne servent plus qu'aux agents qui n'y sont pas encore passés.
 - Aucun secret (jeton, mot de passe) dans le dépôt, dans une réponse, dans un message d'erreur ni dans
   un journal.
 - Bibliothèque standard uniquement : aucune dépendance à installer.
